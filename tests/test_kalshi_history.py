@@ -1,0 +1,107 @@
+"""Offline tests for kalshi_history: HTTP is monkeypatched; tier fallback and candle flattening are real."""
+
+import pytest
+import requests
+
+from vendors.core import get_vendor
+
+pytestmark = pytest.mark.vendor("kalshi_history")
+
+LIVE_CANDLE = {"end_period_ts": 1796832000, "volume_fp": "31.02", "open_interest_fp": "30.02",
+               "price": {"close_dollars": "0.5400", "mean_dollars": "0.5029"},
+               "yes_ask": {"close_dollars": "0.5400"}, "yes_bid": {"close_dollars": "0.5300"}}
+HIST_CANDLE = {"end_period_ts": 1749481200, "volume": "0.00", "open_interest": "12.00",
+               "price": {"close": None, "mean": None},
+               "yes_ask": {"close": "0.1200"}, "yes_bid": {"close": "0.0600"}}
+
+
+def _http_error(code):
+    resp = requests.Response()
+    resp.status_code = code
+    return requests.HTTPError(response=resp)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    import vendors.kalshi_history as kh
+    seen = []
+    pages = {None: {"events": [{"event_ticker": "KXHIGHNY-26DEC11"}], "cursor": "c1"},
+             "c1": {"events": [{"event_ticker": "KXHIGHNY-26DEC10"}], "cursor": ""}}
+
+    def fake_get(path, params=None):
+        seen.append((path, dict(params or {})))
+        if path == "/events":
+            return pages[(params or {}).get("cursor")]
+        if path == "/markets":
+            if params["event_ticker"] == "NEW-1":
+                return {"markets": [{"ticker": "NEW-1-A", "result": "yes"}]}
+            return {"markets": []}
+        if path == "/historical/markets":
+            return {"markets": [{"ticker": "OLD-1-A", "result": "no"}]}
+        if path.startswith("/series/"):
+            if "OLD" in path:
+                raise _http_error(404)
+            return {"candlesticks": [LIVE_CANDLE]}
+        if path.startswith("/historical/markets/"):
+            return {"candlesticks": [HIST_CANDLE]}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(kh, "get", fake_get)
+    return seen
+
+
+def test_events_follow_cursor(fake):
+    df = get_vendor("kalshi_history").fetch("events", series_ticker="KXHIGHNY")
+    assert list(df["event_ticker"]) == ["KXHIGHNY-26DEC11", "KXHIGHNY-26DEC10"]
+    assert fake[1][1]["cursor"] == "c1"
+
+
+def test_markets_fall_back_to_historical(fake):
+    v = get_vendor("kalshi_history")
+    assert v.fetch("markets", event_ticker="NEW-1")["tier"].tolist() == ["live"]
+    old = v.fetch("markets", event_ticker="OLD-1")
+    assert old["tier"].tolist() == ["historical"] and old["result"].tolist() == ["no"]
+
+
+def test_candles_live_and_historical_shapes(fake):
+    v = get_vendor("kalshi_history")
+    live = v.fetch("candlesticks", ticker="NEW-1-A", start="2026-12-09", end="2026-12-11")
+    assert live.loc[0, "yes_ask_close"] == 0.54 and live.loc[0, "volume"] == pytest.approx(31.02)
+    assert fake[-1][0] == "/series/NEW/markets/NEW-1-A/candlesticks"
+    old = v.fetch("candlesticks", ticker="OLD-1-A", start=1749400000, end=1749600000)
+    assert old.loc[0, "yes_bid_close"] == 0.06 and old.loc[0, "price_close"] is None
+    assert fake[-1][0] == "/historical/markets/OLD-1-A/candlesticks"
+    assert fake[-1][1]["start_ts"] == 1749400000
+
+
+def test_get_retries_429(monkeypatch):
+    import vendors.kalshi_history as kh
+    codes = iter([429, 200])
+
+    class R:
+        def __init__(self, c): self.status_code = c
+        def raise_for_status(self): pass
+        def json(self): return {"ok": True}
+
+    monkeypatch.setattr(kh.requests, "get", lambda *a, **k: R(next(codes)))
+    monkeypatch.setattr(kh.time, "sleep", lambda s: None)
+    assert kh.get("/x") == {"ok": True}
+
+
+def test_series_markets_merges_tiers(monkeypatch):
+    import vendors.kalshi_history as kh
+    seen = []
+
+    def fake_get(path, params=None):
+        seen.append((path, dict(params)))
+        if path == "/historical/markets":
+            return {"markets": [{"ticker": "S-1", "result": "no"}, {"ticker": "S-2", "result": "yes"}], "cursor": ""}
+        if path == "/markets":
+            return {"markets": [{"ticker": "S-2", "result": "yes"}, {"ticker": "S-3", "result": "no"}], "cursor": ""}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(kh, "get", fake_get)
+    df = get_vendor("kalshi_history").fetch("series_markets", series_ticker="S")
+    assert df["ticker"].tolist() == ["S-1", "S-2", "S-3"]
+    assert df.set_index("ticker").loc["S-2", "tier"] == "live"
+    assert seen[1][1]["status"] == "settled" and seen[0][1]["series_ticker"] == "S"
