@@ -8,6 +8,7 @@ vendor storing what it collects in its own folder.
 | `deribit` | [`external/derbit`](https://github.com/wetoyo/derbit) (submodule)       | `instruments`, `book_summary`, `order_books`, `trades`, `historical_volatility`, `index_price` + `stream()` |
 | `kalshi`  | [`external/prediction_market_scraper`](https://github.com/wetoyo/prediction_market_scraper) (submodule, `Clients/Kalshi`) | `series`, `markets`, `orderbooks`, `trades` + `stream()` (needs API key) |
 | `polymarket` | [`external/prediction_market_scraper`](https://github.com/wetoyo/prediction_market_scraper) (submodule, `Clients/Polymarket`) | `markets`, `events`, `orderbooks`, `price_history` + `stream()` |
+| `polymarket_history` | Polymarket Gamma `/markets/keyset` and data-api `/v2/prices-history` (no key, plain `requests`) | `closed_markets`, `price_history` |
 | `yahoo`   | `vendors/yahoo/scraper.py`, ported from PocketQuant2's `YFinance.py`    | `prices`, `options` |
 | `sec`     | `vendors/sec/edgar.py`, ported from Funkles-SEC's `scrape.py`           | `filings`, `shares_outstanding`, `company_filings` |
 | **Weather** | | |
@@ -289,6 +290,12 @@ data/                collected data (git-ignored)
   market's `clob_token_ids` column lists them, one per outcome (`[Yes, No]`).
   `price_history` calls CLOB `/prices-history` directly because the submodule
   client has no history endpoint yet.
+* **Polymarket history:** CLOB `/prices-history` and data-api v1 now return
+  HTTP 410, so use `polymarket_history`. Its `price_history` points are
+  Polymarket's displayed price (mid/last trade), not a touchable quote; old
+  markets keep only 4-hour-or-coarser buckets; and the API's
+  `resolution_seconds == 0` point is today's price stamped at the query's
+  end (it leaks the outcome), so it's dropped unless `include_now=True`.
 * **SEC:** the filing search calls EDGAR full-text search directly instead of
   through `datamule` (same endpoint). Requests are throttled below SEC's
   10 req/s limit. The 13D issuer CIK is read from the XML
