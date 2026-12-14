@@ -42,6 +42,31 @@ class YahooVendor(Vendor):
         df = pd.concat(frames, ignore_index=True)
         return df[["TICKER"] + [c for c in df.columns if c != "TICKER"]]
 
+    @dataset(key=["ticker", "time", "interval"])
+    def chart(
+        self,
+        tickers: Sequence[str] | str = "SPY",
+        interval: str = "1d",
+        range: str | None = None,  # noqa: A002 - Yahoo's own parameter name
+        start: str | None = None,
+        end: str | None = None,
+    ) -> pd.DataFrame:
+        """Bars from Yahoo's chart API directly (no yfinance), with adjclose and dividends.
+
+        ``interval``: 1m..1d, 1wk, 1mo. ``range``: e.g. "730d" (the most 60m history Yahoo
+        keeps) or "max"; otherwise ``start``/``end`` dates (default: all history).
+        Indices like ^TNX and ^VIX work too.
+        """
+        from .chart import get_chart, parse_chart
+
+        frames = []
+        for t in _tickers(tickers):
+            s = int(pd.Timestamp(start, tz="UTC").timestamp()) if start else None
+            e = int(pd.Timestamp(end, tz="UTC").timestamp()) if end else None
+            frames.append(parse_chart(t, get_chart(t, interval, range, s, e), interval))
+        frames = [f for f in frames if not f.empty]
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
     @dataset(key=["contract_symbol", "snapshot_date"])
     def options(self, tickers: Sequence[str] | str = "SPY", max_days: int = 60) -> pd.DataFrame:
         """Option-chain snapshot (calls + puts) for expirations within ``max_days``."""
