@@ -96,6 +96,17 @@ def _paged(path: str, key: str, params: dict, max_pages: int) -> list[dict]:
     return out
 
 
+MAX_BATCH_CANDLES = 10_000  # Kalshi rejects a batch whose markets x periods exceeds this
+MAX_BATCH_TICKERS = 100
+
+
+def batch_chunks(tickers: list[str], start_ts: int, end_ts: int, period_interval: int) -> list[list[str]]:
+    """Split tickers so each batch request stays under Kalshi's ticker and candle caps."""
+    periods = max(1, (end_ts - start_ts) // (60 * period_interval) + 1)
+    per = max(1, min(MAX_BATCH_TICKERS, MAX_BATCH_CANDLES // periods))
+    return [tickers[i:i + per] for i in range(0, len(tickers), per)]
+
+
 class KalshiHistoryVendor(Vendor):
     name = "kalshi_history"
     description = "Kalshi settled events, markets and candles (public, live + historical tiers)"
@@ -175,3 +186,25 @@ class KalshiHistoryVendor(Vendor):
         if not candles and historical is not False:
             candles = get(f"/historical/markets/{ticker}/candlesticks", params).get("candlesticks", [])
         return flatten_candles(ticker, candles)
+
+    @dataset(key=["ticker", "end_period_ts"])
+    def batch_candlesticks(self, tickers, start, end, period_interval: int = 1) -> pd.DataFrame:
+        """Candles for many live-tier markets at once (``GET /markets/candlesticks``).
+
+        Meant for short-lived markets (hourly and 15-minute series) where one
+        request per market is too slow. Live tier only: markets past the
+        historical cutoff need ``candlesticks``. Kalshi emits a candle only for
+        periods where the book changed, so forward-fill before reading a quote
+        at a given minute.
+        """
+        if isinstance(tickers, str):
+            tickers = [t for t in tickers.split(",") if t]
+        s, e = _ts(start), _ts(end)
+        frames = []
+        for chunk in batch_chunks(list(tickers), s, e, int(period_interval)):
+            d = get("/markets/candlesticks", {"market_tickers": ",".join(chunk), "start_ts": s,
+                                               "end_ts": e, "period_interval": int(period_interval)})
+            for m in d.get("markets", []):
+                frames.append(flatten_candles(m["market_ticker"], m.get("candlesticks", [])))
+        frames = [f for f in frames if not f.empty]
+        return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()

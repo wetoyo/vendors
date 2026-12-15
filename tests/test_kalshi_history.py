@@ -105,3 +105,37 @@ def test_series_markets_merges_tiers(monkeypatch):
     assert df["ticker"].tolist() == ["S-1", "S-2", "S-3"]
     assert df.set_index("ticker").loc["S-2", "tier"] == "live"
     assert seen[1][1]["status"] == "settled" and seen[0][1]["series_ticker"] == "S"
+
+
+def test_batch_chunks_respect_caps():
+    from vendors.kalshi_history import batch_chunks
+
+    tickers = [f"T{i}" for i in range(250)]
+    # 61 one-minute periods: 10000 // 61 = 163, capped at 100 tickers per request
+    chunks = batch_chunks(tickers, 0, 3600, 1)
+    assert [len(c) for c in chunks] == [100, 100, 50]
+    # 361 periods: at most 27 tickers per request so 27 * 361 stays under 10000
+    chunks = batch_chunks(tickers[:60], 0, 6 * 3600, 1)
+    assert max(len(c) for c in chunks) * 361 <= 10_000
+    assert sum(len(c) for c in chunks) == 60
+
+
+def test_batch_candlesticks_flattens_and_chunks(monkeypatch):
+    import vendors.kalshi_history as kh
+
+    calls = []
+
+    def fake_get(path, params=None):
+        assert path == "/markets/candlesticks"
+        calls.append(params)
+        return {"markets": [{"market_ticker": t, "candlesticks": [LIVE_CANDLE] if t != "EMPTY" else []}
+                            for t in params["market_tickers"].split(",")]}
+
+    monkeypatch.setattr(kh, "get", fake_get)
+    tickers = ["EMPTY"] + [f"KXINXU-A-T{i}" for i in range(120)]
+    df = get_vendor("kalshi_history").fetch("batch_candlesticks", tickers=tickers,
+                                            start=1796832000 - 3600, end=1796832000, period_interval=1)
+    assert len(calls) == 2 and calls[0]["period_interval"] == 1
+    assert len(df) == 120 and "EMPTY" not in set(df["ticker"])
+    row = df.iloc[0]
+    assert row["yes_bid_close"] == 0.53 and row["yes_ask_close"] == 0.54 and row["volume"] == 31.02
