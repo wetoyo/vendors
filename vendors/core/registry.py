@@ -35,6 +35,7 @@ REGISTRY: dict[str, str] = {
     "opensky": "vendors.opensky:OpenSkyVendor",
     "planetary_computer": "vendors.planetary_computer:PlanetaryComputerVendor",
     "polymarket": "vendors.polymarket:PolymarketVendor",
+    "polymarket_history": "vendors.polymarket_history:PolymarketHistoryVendor",
     "reddit": "vendors.reddit:RedditVendor",
     "rss": "vendors.rss:RssVendor",
     "sec": "vendors.sec:SecVendor",
