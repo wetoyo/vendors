@@ -9,8 +9,8 @@ vendor storing what it collects in its own folder.
 | `kalshi`  | [`external/prediction_market_scraper`](https://github.com/wetoyo/prediction_market_scraper) (submodule, `Clients/Kalshi`) | `series`, `markets`, `orderbooks`, `trades`, `settled_markets`, `candlesticks` + `stream()` (needs API key) |
 | `kalshi_history` | Kalshi public REST, live and `/historical` tiers merged (no key, no submodule) | `events`, `markets`, `series_markets` (every settled market of a series), `candlesticks` (bid/ask/price candles), `batch_candlesticks` (one-minute candles for many live markets per request, for hourly and 15-minute series) |
 | `polymarket` | [`external/prediction_market_scraper`](https://github.com/wetoyo/prediction_market_scraper) (submodule, `Clients/Polymarket`) | `markets`, `events`, `orderbooks`, `price_history` + `stream()` |
+| `yahoo`   | `vendors/yahoo/scraper.py`, ported from PocketQuant2's `YFinance.py`; `chart.py` calls the v8 chart API directly | `prices`, `options` (yfinance); `chart` (no yfinance: daily/intraday bars, adjclose, dividends, indices like `^TNX`) |
 | `polymarket_history` | Polymarket Gamma `/markets/keyset` and data-api `/v2/prices-history` (no key, plain `requests`) | `closed_markets`, `price_history` |
-| `yahoo`   | `vendors/yahoo/scraper.py`, ported from PocketQuant2's `YFinance.py`    | `prices`, `options` |
 | `sec`     | `vendors/sec/edgar.py`, ported from Funkles-SEC's `scrape.py`           | `filings`, `shares_outstanding`, `company_filings` |
 | **Weather** | | |
 | `open_meteo` | Open-Meteo forecast, ERA5 archive and geocoding (no key)             | `forecast`, `historical`, `geocode` |
