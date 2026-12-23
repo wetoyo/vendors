@@ -35,6 +35,7 @@ import json
 import threading
 import time
 from datetime import datetime, timezone
+from numbers import Real
 
 import pandas as pd
 import requests
@@ -86,7 +87,7 @@ def get(url: str, params: dict | None = None):
 
 def _ts(value) -> int:
     """Unix seconds from an int, an ISO string or a datetime."""
-    if isinstance(value, (int, float)):
+    if isinstance(value, Real):  # includes numpy ints, which pd.Timestamp would read as nanoseconds
         return int(value)
     ts = pd.Timestamp(value)
     if ts.tzinfo is None:
@@ -96,8 +97,8 @@ def _ts(value) -> int:
 
 def _iso(value) -> str:
     """Gamma's date filters want ISO-8601 with a zone."""
-    if isinstance(value, (int, float)):
-        return datetime.fromtimestamp(value, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if isinstance(value, Real):
+        return datetime.fromtimestamp(int(value), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     ts = pd.Timestamp(value)
     if ts.tzinfo is None:
         ts = ts.tz_localize("UTC")

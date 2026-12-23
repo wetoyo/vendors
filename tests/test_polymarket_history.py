@@ -114,3 +114,11 @@ def test_resolved_side():
     assert resolved_side(["0", "1"]) == "no"
     assert resolved_side('["0.5", "0.5"]') is None
     assert resolved_side(None) is None and resolved_side("garbage") is None
+
+
+def test_ts_reads_numpy_ints_as_seconds():
+    import numpy as np
+
+    from vendors.polymarket_history import _ts
+
+    assert _ts(np.int64(1765000000)) == _ts(1765000000) == 1765000000
