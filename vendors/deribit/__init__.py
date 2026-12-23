@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import aclosing
 
 import pandas as pd
+import requests
 
 from vendors.core import Vendor, dataset
 from vendors.core.submodules import import_external
@@ -17,6 +18,16 @@ from vendors.core.submodules import import_external
 
 def _derbit():
     return import_external("derbit")
+
+
+PUBLIC_URL = "https://www.deribit.com/api/v2/public"
+
+
+def _public(method: str, params: dict) -> dict:
+    """Direct public JSON-RPC GET, for endpoints the submodule doesn't wrap."""
+    r = requests.get(f"{PUBLIC_URL}/{method}", params=params, timeout=30)
+    r.raise_for_status()
+    return r.json()["result"]
 
 
 class DeribitVendor(Vendor):
@@ -75,6 +86,34 @@ class DeribitVendor(Vendor):
         """Deribit's hourly realized-volatility series."""
         raw = _derbit().get_historical_volatility(currency)
         df = pd.DataFrame(raw, columns=["timestamp", "volatility"])
+        df.insert(0, "currency", currency)
+        return df
+
+    @dataset(key=["currency", "resolution", "timestamp"])
+    def volatility_index(
+        self, currency: str = "BTC", start=None, end=None, resolution: str = "1D"
+    ) -> pd.DataFrame:
+        """DVOL (30-day implied volatility index) OHLC candles; history starts 2021.
+
+        ``resolution``: "1", "60", "3600", "43200" or "1D". ``start``/``end``
+        take anything ``pd.Timestamp`` reads (default: the last 365 days). Pages
+        backwards through Deribit's ``continuation`` cursor.
+        """
+        end_ms = int(pd.Timestamp(end or pd.Timestamp.now(tz="UTC")).timestamp() * 1000)
+        start_ms = int(pd.Timestamp(start or pd.Timestamp(end_ms, unit="ms") - pd.Timedelta(days=365)).timestamp() * 1000)
+        rows, cursor = [], end_ms
+        while cursor and cursor > start_ms:
+            res = _public("get_volatility_index_data", {
+                "currency": currency, "start_timestamp": start_ms, "end_timestamp": cursor, "resolution": resolution,
+            })
+            rows += res.get("data", [])
+            nxt = res.get("continuation")
+            if not nxt or nxt >= cursor:
+                break
+            cursor = nxt
+        df = pd.DataFrame(rows, columns=["timestamp", "open", "high", "low", "close"])
+        df = df.drop_duplicates("timestamp").sort_values("timestamp").reset_index(drop=True)
+        df.insert(0, "resolution", resolution)
         df.insert(0, "currency", currency)
         return df
 

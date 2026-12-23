@@ -5,8 +5,9 @@ vendor storing what it collects in its own folder.
 
 | Vendor    | Source                                                                 | Datasets |
 |-----------|------------------------------------------------------------------------|----------|
-| `deribit` | [`external/derbit`](https://github.com/wetoyo/derbit) (submodule)       | `instruments`, `book_summary`, `order_books`, `trades`, `historical_volatility`, `index_price` + `stream()` |
+| `deribit` | [`external/derbit`](https://github.com/wetoyo/derbit) (submodule); `volatility_index` calls the public REST API directly | `instruments`, `book_summary`, `order_books`, `trades`, `historical_volatility`, `index_price`, `volatility_index` (DVOL history) + `stream()` |
 | `kalshi`  | [`external/prediction_market_scraper`](https://github.com/wetoyo/prediction_market_scraper) (submodule, `Clients/Kalshi`) | `series`, `markets`, `orderbooks`, `trades`, `settled_markets`, `candlesticks` + `stream()` (needs API key) |
+| `kalshi_history` | Kalshi public REST, live and `/historical` tiers merged (no key, no submodule) | `events`, `markets`, `series_markets` (every settled market of a series), `candlesticks` (bid/ask/price candles), `batch_candlesticks` (one-minute candles for many live markets per request, for hourly and 15-minute series) |
 | `polymarket` | [`external/prediction_market_scraper`](https://github.com/wetoyo/prediction_market_scraper) (submodule, `Clients/Polymarket`) | `markets`, `events`, `orderbooks`, `price_history` + `stream()` |
 | `yahoo`   | `vendors/yahoo/scraper.py`, ported from PocketQuant2's `YFinance.py`    | `prices`, `options` |
 | `sec`     | `vendors/sec/edgar.py`, ported from Funkles-SEC's `scrape.py`           | `filings`, `shares_outstanding`, `company_filings` |
