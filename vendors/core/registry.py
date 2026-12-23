@@ -28,6 +28,7 @@ REGISTRY: dict[str, str] = {
     "gdelt": "vendors.gdelt:GdeltVendor",
     "hackernews": "vendors.hackernews:HackerNewsVendor",
     "kalshi": "vendors.kalshi:KalshiVendor",
+    "kalshi_history": "vendors.kalshi_history:KalshiHistoryVendor",
     "nasa_firms": "vendors.nasa_firms:NasaFirmsVendor",
     "nws": "vendors.nws:NwsVendor",
     "open_meteo": "vendors.open_meteo:OpenMeteoVendor",
