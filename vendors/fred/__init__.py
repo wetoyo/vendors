@@ -31,6 +31,14 @@ PRESETS: dict[str, list[str]] = {
     "energy": ["DCOILWTICO", "DCOILBRENTEU", "DHHNGSP", "GASREGW"],
     "credit": ["BAMLH0A0HYM2", "BAMLC0A0CM"],
     "fx": ["DTWEXBGS", "DEXUSEU", "DEXJPUS"],
+    "g10fx": ["DEXUSEU", "DEXJPUS", "DEXUSUK", "DEXCAUS", "DEXSZUS", "DEXUSAL", "DEXUSNZ", "DEXSDUS", "DEXNOUS"],
+    # OECD 3-month interbank, monthly. Euro area and UK stop in Jan 2026; Japan starts 2002, Switzerland 1999.
+    "g10rates": [
+        "IR3TIB01USM156N", "IR3TIB01DEM156N", "IR3TIB01JPM156N", "IR3TIB01GBM156N", "IR3TIB01CAM156N",
+        "IR3TIB01CHM156N", "IR3TIB01AUM156N", "IR3TIB01NZM156N", "IR3TIB01SEM156N", "IR3TIB01NOM156N",
+    ],
+    "treasury_curve": ["DTB3", "DGS3MO", "DGS2", "DGS5", "DGS10", "DGS30"],
+    "equity_index": ["NASDAQCOM", "NASDAQ100", "SP500", "VIXCLS"],
 }
 
 
