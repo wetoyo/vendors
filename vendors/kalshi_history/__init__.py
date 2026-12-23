@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timezone
+from numbers import Real
 
 import pandas as pd
 import requests
@@ -40,7 +41,7 @@ def _ts(value) -> int:
     """Unix seconds from an int, an ISO string or a datetime."""
     if value is None:
         raise ValueError("timestamp required")
-    if isinstance(value, (int, float)):
+    if isinstance(value, Real):  # includes numpy ints, which pd.Timestamp would read as nanoseconds
         return int(value)
     ts = pd.Timestamp(value)
     if ts.tzinfo is None:

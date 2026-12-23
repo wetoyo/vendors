@@ -139,3 +139,11 @@ def test_batch_candlesticks_flattens_and_chunks(monkeypatch):
     assert len(df) == 120 and "EMPTY" not in set(df["ticker"])
     row = df.iloc[0]
     assert row["yes_bid_close"] == 0.53 and row["yes_ask_close"] == 0.54 and row["volume"] == 31.02
+
+
+def test_ts_reads_numpy_ints_as_seconds():
+    import numpy as np
+
+    from vendors.kalshi_history import _ts
+
+    assert _ts(np.int64(1765000000)) == _ts(1765000000) == 1765000000
