@@ -105,3 +105,11 @@ def test_series_markets_merges_tiers(monkeypatch):
     assert df["ticker"].tolist() == ["S-1", "S-2", "S-3"]
     assert df.set_index("ticker").loc["S-2", "tier"] == "live"
     assert seen[1][1]["status"] == "settled" and seen[0][1]["series_ticker"] == "S"
+
+
+def test_ts_reads_numpy_ints_as_seconds():
+    import numpy as np
+
+    from vendors.kalshi_history import _ts
+
+    assert _ts(np.int64(1765000000)) == _ts(1765000000) == 1765000000
